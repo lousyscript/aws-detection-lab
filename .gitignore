@@ -1,0 +1,6 @@
+*.pem
+.aws/
+credentials
+event.json
+screenshots/*-raw.png
+04-MatchedEvent.png
