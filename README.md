@@ -189,7 +189,7 @@ After changing `DRY_RUN` to `false` and re-triggering:
 - [x] Verify dry-run log: `DRY RUN: would revoke on sg-...`
 - [x] Flip `DRY_RUN=false` and prove the auto-close loop
 - [x] Capture CloudTrail pair (`AuthorizeSecurityGroupIngress` → `RevokeSecurityGroupIngress`)
-- [ ] Add screenshots `04-lambda-dryrun.png`, `05-sg-closed.png`, `06-cloudtrail-pair.png`, `07-lambda-live.png` *(redacted)*
+- [x] Add screenshots `04-lambda-dryrun.png`, `05-cloudtrail-pair.png`, `06-lambda-live.png` *(redacted)*
 - [ ] Flip repo visibility to **Public**
 - [ ] Phase 2: Migrate the manual console setup to Terraform (`aws-detection-lab/terraform/`)
 
