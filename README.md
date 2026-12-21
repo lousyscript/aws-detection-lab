@@ -231,7 +231,7 @@ Lambda auto-created `/aws/lambda/ssh-open-auto-close` on first run. Terraform ad
 
 Once imported, Terraform owns it — so `terraform destroy` deletes it cleanly. This makes the `apply → test → destroy` loop repeatable (the core design of Level 1 fixtures + matrix).
 
-![Terraform apply output](screenshots/07-terraform-apply.png)
+![Terraform apply output](screenshots/08-terraform-apply.png)
 
 ---
 
