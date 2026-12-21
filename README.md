@@ -182,25 +182,66 @@ After changing `DRY_RUN` to `false` and re-triggering:
 ![Lambda live revoke log](screenshots/07-lambda-live.png)
 ---
 
-## 5. Next Steps
+## 5. Infrastructure as Code (Terraform)
 
-- [x] Create IAM role `detection-lab-remediate-role`
-- [x] Deploy Lambda `ssh-open-auto-close` (`DRY_RUN=true`)
-- [x] Verify dry-run log: `DRY RUN: would revoke on sg-...`
-- [x] Flip `DRY_RUN=false` and prove the auto-close loop
-- [x] Capture CloudTrail pair (`AuthorizeSecurityGroupIngress` → `RevokeSecurityGroupIngress`)
-- [x] Add screenshots `05-lambda-dryrun.png`, `06-sg-closed.png`, `07-cloudtrail-pair.png`, `08-lambda-live.png` *(redacted)*
-- [ ] Flip repo visibility to **Public**
-- [ ] Phase 2: Migrate the manual console setup to Terraform (`aws-detection-lab/terraform/`)
+The entire manual setup was codified in `terraform/` so the lab can be deployed and destroyed repeatably.
+
+### Files
+
+```text
+terraform/
+├── provider.tf
+├── variables.tf
+├── main.tf
+├── outputs.tf
+├── terraform.tfvars
+├── import.tf
+└── lambda/
+    └── ssh_open_auto_close.py
+```
+
+### Resources Managed
+
+- `aws_security_group` (tagged `AutoRemediate=true`)
+- `aws_sns_topic` + `aws_sns_topic_subscription`
+- `aws_cloudwatch_event_rule` + 2 `aws_cloudwatch_event_target`s
+- `aws_iam_role` + `aws_iam_role_policy`
+- `aws_lambda_function` + `aws_lambda_permission`
+- `aws_cloudwatch_log_group`
+
+### Commands
+
+```powershell
+cd terraform
+terraform init
+terraform plan
+terraform apply
+```
+
+Toggle dry-run:
+```hcl
+# terraform.tfvars
+dry_run = false
+```
+Then `terraform apply` updates only the Lambda environment variable in place.
+
+### Import Note
+
+Lambda auto-created `/aws/lambda/ssh-open-auto-close` on first run. Terraform adopted it via an `import` block instead of failing with `ResourceAlreadyExistsException`.
+
+Once imported, Terraform owns it — so `terraform destroy` deletes it cleanly. This makes the `apply → test → destroy` loop repeatable (the core design of Level 1 fixtures + matrix).
+
+![Terraform apply output](screenshots/07-terraform-apply.png)
 
 ---
 
-## 5. Lessons Learned
+## 6. Lessons Learned
 
-1. **Silent failures are normal in detection.** A string vs integer mismatch in EventBridge (`"22"` vs `22`) gives zero errors and zero matches. Always test rules with `aws events test-event-pattern` against real CloudTrail events.
+1. **Silent detection failures are the norm.** A type mismatch (`"22"` vs `22`) in an EventBridge pattern causes zero errors and zero matches. Always verify rules with `test-event-pattern` using real events.
 2. **PowerShell quoting traps.** Use `file://pattern.json` with AWS CLI instead of inline JSON strings on Windows PowerShell 5.1.
-3. **Trail vs Event History.** EventBridge only consumes events from an active CloudTrail **trail**, not the 90-day Event History cache.
+3. **Trail vs Event History.** EventBridge consumes events from an active CloudTrail **trail**, not the 90-day Event History cache.
 4. **SNS requires confirmation.** Unconfirmed email subscriptions remain `PendingConfirmation` and drop notifications.
-5. **Remediation needs guardrails.** When Lambda IAM policies are broad, tag checks and dry-run modes in code are what keep automation safe.
-6. **Lambda handler name matters.** AWS runtime defaults to `lambda_function.lambda_handler`. If your code defines `handler`, you get `Runtime.HandlerNotFound` — no prints, just a 1.7ms failed run.
-7. **Console work is fragile; IaC is repeatable.** Every manual click here (EventBridge rule, SNS confirmation, IAM inline policy, Lambda deploy) can be expressed in Terraform. Converting this slice to IaC is the next phase.
+5. **Remediation needs guardrails.** IAM roles for automation are often broad (`Resource: "*"`). Tag checks and dry-run modes in code are the actual safety net.
+6. **Handler name matters.** AWS Lambda defaults to `lambda_function.lambda_handler`. Defining `handler` causes `Runtime.HandlerNotFound` (1.7 ms failure, no prints).
+7. **Import transfers ownership.** Once a resource is imported into Terraform state, `destroy` will delete it — including resources originally auto-created by AWS.
+8. **Console "My IP" trap.** The EC2 console can replace `0.0.0.0/0` with your `/32` IP when editing rules. The Lambda only remediates `0.0.0.0/0` by design, so `/32` rules are left alone.

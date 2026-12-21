@@ -1,0 +1,2 @@
+alert_email = "example@email.com"
+dry_run = true
