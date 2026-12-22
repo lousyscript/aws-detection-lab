@@ -165,7 +165,7 @@ DRY RUN: would revoke on sg-0f36b2939879a9834: [{"IpProtocol": "tcp", "FromPort"
 
 The Security Group rule remained open — confirming the guardrail prevented premature remediation.
 
-![Lambda dry-run log](screenshots/04-lambda-dryrun.png)
+![Lambda dry-run log](screenshots/05-lambda-dryrun.png)
 
 ### Live Auto-Close Test
 
@@ -175,11 +175,11 @@ After changing `DRY_RUN` to `false` and re-triggering:
 2. CloudWatch Logs showed `REVOKED world-open SSH on sg-0f36b2939879a9834`.
 3. CloudTrail showed the event pair: `AuthorizeSecurityGroupIngress` (manual) followed by `RevokeSecurityGroupIngress` (Lambda).
 
-![Security Group closed after auto-remediation](screenshots/05-sg-closed.png)
+![Security Group closed after auto-remediation](screenshots/06-sg-closed.png)
 
-![CloudTrail Authorize and Revoke pair](screenshots/06-cloudtrail-pair.png)
+![CloudTrail Authorize and Revoke pair](screenshots/07-cloudtrail-pair.png)
 
-![Lambda live revoke log](screenshots/07-lambda-live.png)
+![Lambda live revoke log](screenshots/08-lambda-live.png)
 ---
 
 ## 5. Infrastructure as Code (Terraform)
@@ -231,7 +231,7 @@ Lambda auto-created `/aws/lambda/ssh-open-auto-close` on first run. Terraform ad
 
 Once imported, Terraform owns it — so `terraform destroy` deletes it cleanly. This makes the `apply → test → destroy` loop repeatable (the core design of Level 1 fixtures + matrix).
 
-![Terraform apply output](screenshots/08-terraform-apply.png)
+![Terraform apply output](screenshots/09-terraform-apply.png)
 
 ---
 
