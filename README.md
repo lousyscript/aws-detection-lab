@@ -175,7 +175,7 @@ After changing `DRY_RUN` to `false` and re-triggering:
 2. CloudWatch Logs showed `REVOKED world-open SSH on sg-0f36b2939879a9834`.
 3. CloudTrail showed the event pair: `AuthorizeSecurityGroupIngress` (manual) followed by `RevokeSecurityGroupIngress` (Lambda).
 
-![Security Group closed after auto-remediation](screenshots/06-sg-closed.png)
+![Security Group closed after auto-remediation](screenshots/06-terraform-sg-closed.png)
 
 ![CloudTrail Authorize and Revoke pair](screenshots/07-cloudtrail-pair.png)
 
