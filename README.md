@@ -180,6 +180,7 @@ After changing `DRY_RUN` to `false` and re-triggering:
 ![CloudTrail Authorize and Revoke pair](screenshots/07-cloudtrail-pair.png)
 
 ![Lambda live revoke log](screenshots/08-lambda-live.png)
+
 ---
 
 ## 5. Infrastructure as Code (Terraform)
