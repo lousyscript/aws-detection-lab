@@ -1,10 +1,13 @@
-# AWS Detection Lab — SSH Open to World → Alert → Auto-Close
+# AWS Detection Lab
 
-Hands-on detection engineering and automated response project on AWS. 
+Hands-on cloud detection engineering, automated remediation, and scanner validation lab on AWS.
 
-This is the **thin slice** (Phase 1) of an upgraded cloud detection lab: starting with a single end-to-end vertical slice — detecting and alerting when an SSH rule is opened to `0.0.0.0/0` — before expanding into IAM attack paths, MITRE ATT&CK mapping, and keyless CI/CD.
+The project is built in stages (thin slices):
+1. **Detection & Response Thin Slice:** Detect SSH opened to `0.0.0.0/0` via CloudTrail + EventBridge, alert via SNS, and auto-remediate via Lambda (dry-run → live) with a tag guardrail.
+2. **Infrastructure as Code:** Codify the entire pipeline in Terraform so it can be applied and destroyed repeatably.
+3. **Level 1 — Fixtures + Matrix:** Deliberately insecure Terraform fixtures tested automatically against the `mini-cspm` using `expected.json` and a `run_matrix.py` runner (`apply → scan → compare → destroy`).
 
-**Services used:** CloudTrail, EventBridge, SNS, EC2 Security Groups, IAM, Lambda
+**Services used:** CloudTrail, EventBridge, SNS, Lambda, EC2 Security Groups, IAM, CloudWatch Logs, S3, Terraform
 **Region:** `eu-north-1` (Stockholm)
 
 ---
@@ -236,6 +239,65 @@ Once imported, Terraform owns it — so `terraform destroy` deletes it cleanly. 
 
 ---
 
+## Level 1 — Fixtures + Matrix
+
+A fixture is a deliberately insecure Terraform config with an `expected.json` describing what `mini-cspm-scanner` must detect. `run_matrix.py` runs the full loop: `terraform apply` → scan → compare → `terraform destroy`.
+
+### Folder layout
+
+```text
+aws-detection-lab/
+├── run_matrix.py
+├── fixtures/
+│   └── public-sg/
+│       └── expected.json
+└── terraform/
+    └── fixtures/
+        └── public-sg/
+            └── main.tf
+```
+
+### Fixtures
+
+| Fixture | Expected finding | Forbidden (false-positive guard) |
+|---|---|---|
+| `public-sg` | `EC2-001` HIGH (SSH port 22 open to `0.0.0.0/0`) | `EC2-002` CRITICAL (all traffic open) |
+
+### Run
+
+```powershell
+# Full loop: apply → scan → compare → destroy
+python run_matrix.py fixtures/public-sg
+
+# Debug run: keep resources after scan
+python run_matrix.py fixtures/public-sg --keep
+```
+
+### Result
+
+```text
+=== 2. running cspm-scanner ===
+Scan finished: 1 finding(s). Report written to ...scan-public-sg.json
+  HIGH: 1
+[HIGH] EC2-001 sg-0deffab23fead56c9 (fixture-public-sg-20261225155424): SSH (port 22) is open to the internet
+
+=== 3. compare ===
+=== Comparing findings against expected.json ===
+  [PASS] expected: {'check_id': 'EC2-001', 'severity': 'HIGH', 'title_contains': 'SSH', 'resource_contains': 'fixture-public-sg'}
+  [PASS] forbidden: {'check_id': 'EC2-002', ...}
+
+=== 4. terraform destroy ===
+Destroy complete! Resources: 1 destroyed.
+
+=== RESULT ===
+PASS
+```
+
+![Fixture matrix public-sg PASS](screenshots/13a-matrix-public-sg-pass.png)
+![Fixture matrix public-sg PASS](screenshots/13b-matrix-public-sg-pass.png)
+
+---
+
 ## 6. Lessons Learned
 
 1. **Silent detection failures are the norm.** A type mismatch (`"22"` vs `22`) in an EventBridge pattern causes zero errors and zero matches. Always verify rules with `test-event-pattern` using real events.
@@ -246,3 +308,4 @@ Once imported, Terraform owns it — so `terraform destroy` deletes it cleanly. 
 6. **Handler name matters.** AWS Lambda defaults to `lambda_function.lambda_handler`. Defining `handler` causes `Runtime.HandlerNotFound` (1.7 ms failure, no prints).
 7. **Import transfers ownership.** Once a resource is imported into Terraform state, `destroy` will delete it — including resources originally auto-created by AWS.
 8. **Console "My IP" trap.** The EC2 console can replace `0.0.0.0/0` with your `/32` IP when editing rules. The Lambda only remediates `0.0.0.0/0` by design, so `/32` rules are left alone.
+9. **Fixtures prevent scanner drift.** Writing `expected.json` with both `expected` and `forbidden` checks catches missed findings and false positives when the scanner changes.

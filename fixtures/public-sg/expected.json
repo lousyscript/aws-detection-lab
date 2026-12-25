@@ -1,0 +1,18 @@
+{
+  "fixture": "public-sg",
+  "description": "A security group with SSH (port 22) open to 0.0.0.0/0 must produce a HIGH EC2-001 finding.",
+  "expected": [
+    {
+      "check_id": "EC2-001",
+      "severity": "HIGH",
+      "title_contains": "SSH",
+      "resource_contains": "fixture-public-sg"
+    }
+  ],
+  "forbidden": [
+    {
+      "check_id": "EC2-002",
+      "reason": "This fixture only opens port 22, not all traffic; EC2-002 would be a false positive."
+    }
+  ]
+}
