@@ -5,8 +5,9 @@ Detection lab matrix runner:
 
 Usage:
   python run_matrix.py fixtures/public-sg
-  python run_matrix.py fixtures/public-sg --scanner C:/path/to/cspm-scanner/mini-cspm-scanner
-  python run_matrix.py fixtures/public-sg --keep   (skip destroy for debugging)
+  python run_matrix.py fixtures
+  python run_matrix.py fixtures --scanner C:/path/to/cspm-scanner/mini-cspm
+  python run_matrix.py fixtures/public-sg --keep
 """
 
 import argparse
@@ -30,7 +31,6 @@ def run(cmd, cwd=None, check=True):
 
 
 def run_scan(scanner_dir, output_file):
-    """Run the cspm-scanner main.py and return its findings list."""
     scanner_dir = Path(scanner_dir)
     main_script = scanner_dir / "main.py"
     if not main_script.exists():
@@ -77,29 +77,18 @@ def compare(findings, expected_data):
     return failures
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("fixture", help="Path to fixture folder, e.g. fixtures/public-sg")
-    parser.add_argument(
-        "--scanner",
-        default=r"C:\Users\lousyscript\Desktop\AWS\cspm-scanner\mini-cspm",
-        help="Path to cspm-scanner folder containing main.py",
-    )
-    parser.add_argument("--keep", action="store_true", help="Skip terraform destroy")
-    parser.add_argument("--region", default="eu-north-1")
-    args = parser.parse_args()
-
-    fixture_dir = Path(args.fixture).resolve()
+def run_fixture(fixture_dir, scanner, keep, region):
+    """Run one fixture end-to-end. Returns (passed: bool, failures: list)."""
     fixture_name = fixture_dir.name
     tf_dir = Path("terraform/fixtures") / fixture_name
     expected_file = fixture_dir / "expected.json"
 
     if not tf_dir.exists():
         print(f"ERROR: terraform fixture dir not found: {tf_dir}", file=sys.stderr)
-        sys.exit(1)
+        return False, [("missing_tf_dir", str(tf_dir))]
     if not expected_file.exists():
         print(f"ERROR: expected.json not found: {expected_file}", file=sys.stderr)
-        sys.exit(1)
+        return False, [("missing_expected", str(expected_file))]
 
     expected_data = json.loads(expected_file.read_text())
     failures = []
@@ -113,7 +102,7 @@ def main():
             run(["terraform", "apply", "-auto-approve", "-input=false"], cwd=tf_dir)
 
             print("\n=== 2. running cspm-scanner ===")
-            findings = run_scan(args.scanner, scan_output)
+            findings = run_scan(scanner, scan_output)
             print(f"Scanner returned {len(findings)} finding(s)")
 
             print("\n=== 3. compare ===")
@@ -124,7 +113,7 @@ def main():
             failures.append(("exception", str(e)))
 
         finally:
-            if not args.keep:
+            if not keep:
                 print("\n=== 4. terraform destroy ===")
                 try:
                     run(["terraform", "destroy", "-auto-approve", "-input=false"], cwd=tf_dir)
@@ -134,15 +123,54 @@ def main():
             else:
                 print("\n=== 4. skipping destroy (--keep) ===")
 
-    print("\n=== RESULT ===")
-    if failures:
-        print(f"FAIL ({len(failures)} issue(s))")
-        for kind, spec in failures:
-            print(f"  - {kind}: {spec}")
+    return len(failures) == 0, failures
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("fixture", help="Fixture folder (fixtures/public-sg) or parent folder (fixtures)")
+    parser.add_argument(
+        "--scanner",
+        default=r"C:\Users\lousyscript\Desktop\AWS\cspm-scanner\mini-cspm",
+        help="Path to cspm-scanner folder containing main.py",
+    )
+    parser.add_argument("--keep", action="store_true", help="Skip terraform destroy")
+    parser.add_argument("--region", default="eu-north-1")
+    args = parser.parse_args()
+
+    target = Path(args.fixture).resolve()
+    if not target.exists():
+        print(f"ERROR: path not found: {target}", file=sys.stderr)
         sys.exit(1)
+
+    if (target / "expected.json").exists():
+        fixture_dirs = [target]
     else:
-        print("PASS")
-        sys.exit(0)
+        fixture_dirs = sorted(
+            d for d in target.iterdir() if d.is_dir() and (d / "expected.json").exists()
+        )
+        if not fixture_dirs:
+            print(f"ERROR: no fixtures with expected.json found in {target}", file=sys.stderr)
+            sys.exit(1)
+
+    results = []
+    for fixture_dir in fixture_dirs:
+        print(f"\n{'=' * 60}\nFIXTURE: {fixture_dir.name}\n{'=' * 60}")
+        passed, failures = run_fixture(fixture_dir, args.scanner, args.keep, args.region)
+        results.append((fixture_dir.name, passed, failures))
+
+    print("\n=== MATRIX SUMMARY ===")
+    any_failed = False
+    for name, passed, failures in results:
+        status = "PASS" if passed else "FAIL"
+        print(f"  {name:<20} {status}")
+        if not passed:
+            any_failed = True
+            for kind, spec in failures:
+                print(f"      - {kind}: {spec}")
+
+    print(f"\nOverall: {'FAIL' if any_failed else 'PASS'}")
+    sys.exit(1 if any_failed else 0)
 
 
 if __name__ == "__main__":

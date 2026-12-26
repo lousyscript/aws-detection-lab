@@ -262,8 +262,19 @@ aws-detection-lab/
 | Fixture | Expected finding | Forbidden (false-positive guard) |
 |---|---|---|
 | `public-sg` | `EC2-001` HIGH (SSH port 22 open to `0.0.0.0/0`) | `EC2-002` CRITICAL (all traffic open) |
+| `all-traffic-sg` | `EC2-002` CRITICAL (all traffic open to `0.0.0.0/0` + `::/0`) | `EC2-001` HIGH (early return on `IpProtocol=-1` means port-22 check never runs) |
 
-### Run
+### Running the full matrix
+
+```powershell
+python run_matrix.py fixtures
+```
+
+![Fixture matrix all-traffic-sg PASS](screenshots/14-matrix-all-traffic-sg.png)
+![Fixture matrix public-sg PASS](screenshots/15-matrix-public-sg.png)
+![Fixture matrix summary PASS](screenshots/16-matrix-summary.png)
+
+<!--### Run
 
 ```powershell
 # Full loop: apply → scan → compare → destroy
@@ -295,7 +306,7 @@ PASS
 
 ![Fixture matrix public-sg PASS](screenshots/13a-matrix-public-sg-pass.png)
 ![Fixture matrix public-sg PASS](screenshots/13b-matrix-public-sg-pass.png)
-
+-->
 ---
 
 ## 6. Lessons Learned

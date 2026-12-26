@@ -1,0 +1,18 @@
+{
+  "fixture": "all-traffic-sg",
+  "description": "A security group that allows all traffic from the internet must produce a CRITCAL EC2-002 finding.",
+  "expected": [
+    {
+      "check_id": "EC2-002",
+      "severity": "CRITICAL",
+      "title_contains": "all traffic",
+      "resource_contains": "fixture-all-traffic-sg"
+    }
+  ],
+  "forbidden": [
+    {
+      "check_id": "EC2-001",
+      "reason": "ec2.py returns immediately for IpProtocol -1 with EC2-002, so EC2-001 should not also fire."
+    }
+  ]
+}
