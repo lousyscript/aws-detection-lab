@@ -1,0 +1,18 @@
+{
+  "fixture": "iam-passrole",
+  "description": "An IAM policy allowing iam:PassRole on '*' must produce a HIGH IAM-006 finding.",
+  "expected": [
+    {
+      "check_id": "IAM-006",
+      "severity": "HIGH",
+      "title_contains": "PassRole",
+      "resource_contains": "fixture-passrole-policy"
+    }
+  ],
+  "forbidden": [
+    {
+      "check_id": "IAM-005",
+      "reason": "This policy only allows iam:PassRole, not Action '*', so the full-admin check should not fire."
+    }
+  ]
+}

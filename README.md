@@ -264,15 +264,16 @@ aws-detection-lab/
 | `public-sg` | `EC2-001` HIGH (SSH port 22 open to `0.0.0.0/0`) | `EC2-002` CRITICAL (all traffic open) |
 | `all-traffic-sg` | `EC2-002` CRITICAL (all traffic open to `0.0.0.0/0` + `::/0`) | `EC2-001` HIGH (early return on `IpProtocol=-1` means port-22 check never runs) |
 
-### Running the full matrix
+### Run
 
 ```powershell
-python run_matrix.py fixtures
+python run_matrix.py fixtures/all-traffic-sg --keep
+python run_matrix.py fixtures/public-sg --keep
 ```
 
 ![Fixture matrix all-traffic-sg PASS](screenshots/14-matrix-all-traffic-sg.png)
 ![Fixture matrix public-sg PASS](screenshots/15-matrix-public-sg.png)
-![Fixture matrix summary PASS](screenshots/16-matrix-summary.png)
+
 
 <!--### Run
 
@@ -307,6 +308,43 @@ PASS
 ![Fixture matrix public-sg PASS](screenshots/13a-matrix-public-sg-pass.png)
 ![Fixture matrix public-sg PASS](screenshots/13b-matrix-public-sg-pass.png)
 -->
+
+---
+
+## Level 2 — IAM Attack Paths
+
+### `iam:PassRole` on `*`
+
+An identity with `iam:PassRole` on `Resource: "*"` can pass any role (including an admin role) to a service like EC2 or Lambda, then execute actions with that role's permissions — a classic privilege escalation path.
+
+**Scanner check added:** `IAM-006` HIGH — detects customer-managed policies with `Effect: Allow`, `Action: iam:PassRole` (or `*` / `iam:*`), and `Resource: "*"`.
+
+### Fixture: `iam-passrole`
+
+Terraform creates:
+- A target role (`fixture-passrole-target-role-...`)
+- An IAM policy allowing `iam:PassRole` on `*` (`fixture-passrole-policy-...`)
+- A test user (`fixture-passrole-user-...`)
+- Attachment of the policy to the user
+
+`expected.json` expects `IAM-006` HIGH and forbids `IAM-005` (the full-admin wildcard check — proving it doesn't false-positive on a PassRole-only policy).
+
+### Run
+
+```powershell
+python run_matrix.py fixtures/iam-passrole --keep
+```
+
+![IAM passrole fixture PASS](screenshots/17-matrix-iam-passrole.png)
+
+
+### Running the full matrix
+
+```powershell
+python run_matrix.py fixtures
+```
+
+![Fixture matrix summary PASS](screenshots/18-matrix-summary.png)
 ---
 
 ## 6. Lessons Learned
