@@ -16,17 +16,35 @@ The project is built in stages (thin slices):
 
 ```mermaid
 flowchart TD
-    A["👤 Open SSH 22 to 0.0.0.0/0<br/>on tagged test SG"] --> B["📹 CloudTrail<br/>AuthorizeSecurityGroupIngress"]
-    B --> C{"🛡️ EventBridge Rule<br/>ssh-open-to-world<br/>port 22 + 0.0.0.0/0"}
-    C -->|Match| D["📧 SNS Topic<br/>detection-lab-alerts"]
-    D --> E["📬 Email Alert"]
-    C -->|Match| F["⚡ Lambda<br/>ssh-open-auto-close"]
-    F --> G{"🏷️ AutoRemediate=true?"}
-    G -->|No| H["⏭️ Skip & log"]
-    G -->|Yes| I{"🧪 DRY_RUN?"}
-    I -->|true| J["📝 Log: would revoke"]
-    I -->|false| K["🔒 RevokeSecurityGroupIngress"]
-    K --> L["✅ CloudTrail pair:<br/>Authorize + Revoke"]
+    subgraph ThinSlice["Detection & Response Thin Slice"]
+        A["👤 Open SSH 22 to 0.0.0.0/0<br/>on tagged test SG"] --> B["📹 CloudTrail<br/>AuthorizeSecurityGroupIngress"]
+        B --> C{"🛡️ EventBridge Rule<br/>ssh-open-to-world<br/>port 22 + 0.0.0.0/0"}
+        C -->|Match| D["📧 SNS Topic<br/>detection-lab-alerts"]
+        D --> E["📬 Email Alert"]
+        C -->|Match| F["⚡ Lambda<br/>ssh-open-auto-close"]
+        F --> G{"🏷️ AutoRemediate=true?"}
+        G -->|No| H["⏭️ Skip & log"]
+        G -->|Yes| I{"🧪 DRY_RUN?"}
+        I -->|true| J["📝 Log: would revoke"]
+        I -->|false| K["🔒 RevokeSecurityGroupIngress"]
+        K --> L["✅ CloudTrail pair:<br/>Authorize + Revoke"]
+    end
+
+    subgraph Level1["Level 1 — Fixtures + Matrix"]
+        M["🧪 run_matrix.py"] --> N["terraform apply<br/>(insecure fixture)"]
+        N --> O["cspm-scanner<br/>main.py"]
+        O --> P["compare vs expected.json<br/>expected + forbidden"]
+        P --> Q["terraform destroy"]
+        Q --> R{"All fixtures PASS?"}
+        R -->|Yes| S["✅ Matrix PASS"]
+        R -->|No| T["❌ Show failures"]
+    end
+
+    subgraph Level2["Level 2 — IAM Attack Paths (in progress)"]
+        U["🔑 Terraform: iam-passrole fixture<br/>role + policy iam:PassRole on * + user"] --> V["cspm-scanner<br/>IAM-006 HIGH"]
+        V --> W["compare expected.json<br/>expect IAM-006 / forbid IAM-005"]
+        W --> X["✅ iam-passrole PASS"]
+    end
 ```
 
 ---
