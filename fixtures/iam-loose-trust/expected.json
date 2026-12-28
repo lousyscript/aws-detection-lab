@@ -1,0 +1,23 @@
+{
+  "fixture": "iam-loose_trust",
+  "description": "Role trust policy allows any principal in the account must produce a HIGH IAM-007 finding.",
+  "expected": [
+    {
+      "check_id": "IAM-007",
+      "severity": "HIGH",
+      "title_contains": "trust policy",
+      "resource_contains": "fixture-loose-trust-role"
+    }
+  ],
+  
+  "forbidden": [
+  {
+    "check_id": "IAM-005",
+    "reason": "No wildcard admin policy is created in this fixture."
+  },
+  {
+    "check_id": "IAM-006",
+    "reason": "No PassRole policy is created in this fixture."
+  }
+]
+}

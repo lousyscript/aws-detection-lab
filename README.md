@@ -329,23 +329,20 @@ PASS
 
 ---
 
-## Level 2 — IAM Attack Paths
+### Level 2 fixtures
 
-### `iam:PassRole` on `*`
+| Fixture | Expected finding | Forbidden (false-positive guard) |
+|---|---|---|
+| `iam-passrole` | `IAM-006` HIGH (`iam:PassRole` on `*`) | `IAM-005` (full admin) |
+| `iam-loose-trust` | `IAM-007` HIGH (trust policy allows account root without Condition) | `IAM-005`, `IAM-006` |
 
-An identity with `iam:PassRole` on `Resource: "*"` can pass any role (including an admin role) to a service like EC2 or Lambda, then execute actions with that role's permissions — a classic privilege escalation path.
+### Scanner checks added (IAM)
 
-**Scanner check added:** `IAM-006` HIGH — detects customer-managed policies with `Effect: Allow`, `Action: iam:PassRole` (or `*` / `iam:*`), and `Resource: "*"`.
+| Check ID | Severity | Detects |
+|---|---|---|
+| `IAM-006` | HIGH | Policy allows `iam:PassRole` on `Resource: "*"` |
+| `IAM-007` | HIGH | Role trust policy allows `<account>:root` with no `Condition` |
 
-### Fixture: `iam-passrole`
-
-Terraform creates:
-- A target role (`fixture-passrole-target-role-...`)
-- An IAM policy allowing `iam:PassRole` on `*` (`fixture-passrole-policy-...`)
-- A test user (`fixture-passrole-user-...`)
-- Attachment of the policy to the user
-
-`expected.json` expects `IAM-006` HIGH and forbids `IAM-005` (the full-admin wildcard check — proving it doesn't false-positive on a PassRole-only policy).
 
 ### Run
 
@@ -356,13 +353,19 @@ python run_matrix.py fixtures/iam-passrole --keep
 ![IAM passrole fixture PASS](screenshots/17-matrix-iam-passrole.png)
 
 
+```powershell
+python run_matrix.py fixtures/iam-loose-trust --keep
+```
+
+![IAM loose trust fixture PASS](screenshots/19-matrix-loose-trust.png)
+
 ### Running the full matrix
 
 ```powershell
 python run_matrix.py fixtures
 ```
 
-![Fixture matrix summary PASS](screenshots/18-matrix-summary.png)
+![Fixture matrix summary PASS](screenshots/20-matrix-summary.png)
 ---
 
 ## 6. Lessons Learned
